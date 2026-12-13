@@ -120,13 +120,12 @@ Buddy 后台历史扫描与官方采集可能处于未扫描、部分完成、�
 
 ## 开发与验收
 
-在源码仓库根目录运行以下命令。宿主集成测试需要已安装的 DSH，默认查找当前 Node 安装前缀下的 `lib/node_modules/@deepseek-ai/dsh`。其他安装方式请先将 `DSH_BILLING_TEST_ROOT` 设为 DSH 包的根目录。
+协作流程、代码约定、测试范围和发布步骤见[贡献指南](https://github.com/MerlinFenrir/dsh-token-usage-view/blob/main/CONTRIBUTING.md)。在 Git 检出目录中使用 Node.js 24 和 npm，无需安装额外依赖。
 
 ```sh
-node --test 'tests/*.test.mjs'
-node scripts/build.mjs
-node scripts/build.mjs --check
-node scripts/verify.mjs
+npm run check       # 基础检查和独立测试，无需 DSH
+npm run build       # 修改客户端源码后重建产物
+npm run check:full  # 基础检查和 DSH 宿主集成测试
 ```
 
 `src/*.js` 是拼接进浏览器模块工厂的源码片段，生成产物为 `lib/client.js`。请在源码修改后运行构建。

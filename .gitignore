@@ -2,6 +2,16 @@
 # Review new files before listing them here and, for shipped files, in package.json.
 *
 !/.gitignore
+!/.editorconfig
+!/.gitattributes
+!/CONTRIBUTING.md
+!/.github/
+!/.github/pull_request_template.md
+!/.github/ISSUE_TEMPLATE/
+!/.github/ISSUE_TEMPLATE/bug_report.md
+!/.github/ISSUE_TEMPLATE/feature_request.md
+!/.github/workflows/
+!/.github/workflows/ci.yml
 !/package.json
 !/cordis.patch.yml
 !/icon.svg
@@ -57,6 +67,7 @@
 !/src/99-apply.js
 !/scripts/
 !/scripts/build.mjs
+!/scripts/check-repo.mjs
 !/scripts/verify.mjs
 !/scripts/bridges/
 !/scripts/bridges/chat.mjs
