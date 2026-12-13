@@ -24,3 +24,27 @@ jobs:
           package-manager-cache: false
       - name: 仓库、交付物和独立测试
         run: npm run check
+
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        dsh: ['0.2.2-rc.5', '0.3.0-rc.1']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: 隔离安装 DSH
+        env:
+          DSH_VERSION: ${{ matrix.dsh }}
+        run: npm install --prefix "$RUNNER_TEMP/host" --ignore-scripts --no-audit --no-fund --no-save "@deepseek-ai/dsh@$DSH_VERSION"
+      - name: 宿主回放与持久化测试
+        env:
+          DSH_BILLING_TEST_ROOT: ${{ runner.temp }}/host/node_modules/@deepseek-ai/dsh
+        run: npm run test:host

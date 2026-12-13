@@ -36,9 +36,16 @@ git switch -c fix/calendar-empty-day
 | 面板或聊天页 | 重建客户端，在宽窄屏、浅深色主题下确认布局与交互。验证无数据、无 Buddy Switch 和可用账本的场景，附脱敏截图或验证记录。 |
 | 桥接 | 用隔离的测试安装验证探测、重复执行及回退。记录宿主版本和验证结果，避免在开发检查中改写实际宿主安装。 |
 
-`npm test` 单独运行不依赖宿主的测试。真实宿主测试命名为 `tests/host-*.test.mjs`，可用 `npm run test:host` 单独运行。完整检查已在 DSH `0.2.2-rc.5` 验证。默认从 Node 安装前缀的 `lib/node_modules/@deepseek-ai/dsh` 加载，其他布局可设置 `DSH_BILLING_TEST_ROOT` 指向 DSH 包根目录。缺少宿主时在 PR 标记待验证范围，由具备环境的审阅者补验。
+`npm test` 单独运行不依赖宿主的测试。真实宿主测试命名为 `tests/host-*.test.mjs`，可用 `npm run test:host` 单独运行。兼容基线为 DSH `0.2.2-rc.5` 和 `0.3.0-rc.1`，两者均可使用 Node.js `24.22.3`。默认从 Node 安装前缀的 `lib/node_modules/@deepseek-ai/dsh` 加载，其他布局可设置 `DSH_BILLING_TEST_ROOT` 指向 DSH 包根目录。缺少宿主时在 PR 标记待验证范围，由具备环境的审阅者补验。
 
-[GitHub Actions](.github/workflows/ci.yml) 在面向 `main` 的 PR 和推送到 `main` 时运行 `npm run check`。涉及宿主的验证结果由贡献者或审阅者写入 PR。
+[GitHub Actions](.github/workflows/ci.yml) 在面向 `main` 的 PR 和推送到 `main` 时运行 `npm run check`，并在独立目录安装两个版本的 DSH，分别运行 `npm run test:host`。测试使用合成日志，不需要启动 Web 服务。可在本地复现，替换版本号即可切换宿主。
+
+```sh
+version=0.3.0-rc.1
+prefix="$PWD/verification/dsh-$version"
+npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund --no-save "@deepseek-ai/dsh@$version"
+DSH_BILLING_TEST_ROOT="$prefix/node_modules/@deepseek-ai/dsh" TMPDIR="$prefix" npm run check:full
+```
 
 ## 文件与隐私检查
 
