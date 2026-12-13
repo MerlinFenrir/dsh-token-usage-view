@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Token 用量视图",
+    "description": "在日历中按时间、模型与来源查看 token 用量，并在聊天中显示每轮与整会话的金额或积分。",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Token 用量视图">
+  <defs>
+    <linearGradient id="tuv-bar" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#247bbf"/>
+      <stop offset="1" stop-color="#5fb3e8"/>
+    </linearGradient>
+  </defs>
+  <!-- 日历外框：代表按日查看用量 -->
+  <rect x="6" y="12" width="52" height="46" rx="5" fill="none" stroke="#247bbf" stroke-width="3"/>
+  <!-- 日历装订线 -->
+  <path d="M6 24h52" stroke="#247bbf" stroke-width="3"/>
+  <!-- 两个装订环 -->
+  <path d="M18 8v8M46 8v8" stroke="#247bbf" stroke-width="3" stroke-linecap="round"/>
+  <!-- 柱状条：代表 token 量与金额累计 -->
+  <rect x="15" y="38" width="7" height="13" rx="1.5" fill="url(#tuv-bar)"/>
+  <rect x="28.5" y="31" width="7" height="20" rx="1.5" fill="url(#tuv-bar)"/>
+  <rect x="42" y="34" width="7" height="17" rx="1.5" fill="url(#tuv-bar)"/>
+</svg>

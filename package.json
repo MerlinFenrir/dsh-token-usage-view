@@ -1,0 +1,67 @@
+{
+  "name": "dsh-token-usage-view",
+  "version": "0.2.5",
+  "private": true,
+  "type": "module",
+  "description": "Token 用量与计费视图：按时间、模型、来源查询用量，日历展示，并在会话中显示逐轮与整会话的金额或积分。",
+  "author": "MerlinFenrir",
+  "license": "MIT",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/client.js",
+    "lib/projections/backfill.js",
+    "lib/projections/billing.js",
+    "lib/projections/names.js",
+    "lib/projections/requests.js",
+    "lib/projections/turns.js",
+    "lib/projections/usage.js",
+    "lib/pricing/catalog.js",
+    "lib/pricing/resolve.js",
+    "lib/pricing/source.js",
+    "cordis.patch.yml",
+    "locale/en.json",
+    "locale/zh.json",
+    "docs/ARCHITECTURE.md",
+    "docs/CONFIG.md",
+    "docs/DETAIL.md",
+    "docs/MIGRATION.md",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "token",
+    "usage",
+    "billing",
+    "calendar",
+    "analytics"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ],
+      "platform": "web"
+    }
+  }
+}

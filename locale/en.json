@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Token usage view",
+    "description": "Browse token usage by time, model, and source in a calendar, and see per-turn and per-session amounts or credits in chat.",
+    "detail": "docs/DETAIL.md"
+  }
+}

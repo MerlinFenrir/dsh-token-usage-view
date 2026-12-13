@@ -1,0 +1,46 @@
+# Bundle 层：当 profile 列出本包时应用。行名与包名一致，Node 解析才能找到已安装代码。
+#
+# 插件分两半：
+#
+#   Host（lib/index.js + lib/projections/ + lib/pricing/）
+#     注册六个独立的会话统计单元：
+#       tokenUsageViewByRoute        按路由（来源/模型）累计的 token 总量
+#       tokenUsageViewByDay          按日累计的 token 总量
+#       tokenUsageViewByRouteByDay   按日 × 路由的 token 明细
+#       tokenUsageViewBilling        按会话 × 轮次的金额或积分
+#       tokenUsageViewTurns          逐轮及物理请求明细
+#       tokenUsageViewCut            当前日志回放位置
+#     用量、计费与逐轮明细共享请求折叠规则，以 `llm/retry-started` 区分重试，
+#     保留所有者统计与继承视图，并独立于旧版面板和 dsh-token-meter 的统计键。
+#     每个单元带 `wire` 块，因此经既有读取模型（会话列表统计列、`session.projections`、
+#     控制流、统计缓存）变为客户端可见，无需新增服务、Remote 命名空间或描述符。
+#
+#     来源标签取自 LLM 注册表实际提供的两个名字：提供方显示名
+#     （`llm.listProviders()`）与模型显示名（`llm.listModels()`）。因此一条路由读作
+#     `openai · gpt-6.2-sol`。没有厂商标签：事件只记录 `provider/model`，而 `provider`
+#     是路由键——同一模型可能经不同网关到达，任何厂商名都会是猜测。
+#
+#     统计注册表与 LLM 注册表都以注入方式获得，而非声明为硬依赖：
+#     缺少任一服务的组合仍能加载本条目，只是贡献得更少。
+#
+#   Client（lib/client.js，由 src/ 生成）
+#     注册一个 `sidebar.panellist` 图标行（侧栏入口）以及同 id 的 `main` 面板，
+#     提供概览视图（总量、日历、趋势、模型排名）与会话视图（含来源列的明细表）。
+#     另在原生聊天槽位 `conversation.composer.usage.details` 与
+#     `conversation.chat.turnTail.afterTime` 渲染会话计费与逐轮金额。
+#
+# 配置（全部可选）：
+#
+#   config:
+#     utcOffsetMinutes: 480
+#       东经 UTC 分钟数，用于把用量归入某一天。默认取本进程偏移，也就是用户所在时区，
+#       因为 Host 运行在用户机器上。显式可配是因为统计必须确定，而时区无法从会话日志恢复。
+#     retentionDays: 1095
+#       精确数据保留天数（按日 × 路由）。默认 3 年，可配置。
+#     sourceUnits: {}
+#       来源到单位的显式覆盖，优先级最高。
+#     billingRules: []
+#       按路由的价格覆盖。
+- insert:
+    - id: dsh-token-usage-view
+      name: 'dsh-token-usage-view'
