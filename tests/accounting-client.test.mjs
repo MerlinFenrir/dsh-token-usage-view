@@ -354,6 +354,55 @@ test('turn merges preserve inherited history when ledger lineage coverage is inc
   assert.equal(totalOf(mergeAccountingTurn(event, undefined, event.billing, { complete: true }).tokens), 160);
 });
 
+test('RC5 and RC1 client activates with stock slots and optional accounting RPC', async () => {
+  let plugin;
+  const window = { __ModuleLoader__: { load: ({ factory }) => {
+    plugin = factory(name => {
+      assert.ok(['react', 'react-dom'].includes(name));
+      return {};
+    });
+  } } };
+  runInNewContext(readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
+    window, AbortController, setTimeout, clearTimeout, setInterval, clearInterval,
+  });
+  const calls = [];
+  const rpc = { call: async (...args) => { calls.push(args); return { ok: true, value: revision() }; } };
+  for (const connection of [{}, { rpc }]) {
+    const entries = new Map();
+    const stock = ['main', 'sidebar.panellist', 'conversation.composer.dock', 'conversation.chat.turnTail'];
+    const slots = {
+      inject(name, register) { if (stock.includes(name)) register(); },
+      register(options) { entries.set(options.name, options); },
+    };
+    const opened = [];
+    const sessions = { list: {} };
+    const services = { slots, sessions, connection, locale: {}, uiWorkspace: { openSession: id => opened.push(id) } };
+    assert.ok(plugin.inject.every(name => name in services));
+    plugin.apply({ ...services, get: name => name === 'configForms' ? {} : services[name], effect() {} });
+    assert.deepEqual([...entries.keys()].sort(), stock.sort());
+    assert.equal(entries.get('main').key, entries.get('sidebar.panellist').id);
+    const panel = entries.get('main').inject();
+    assert.equal(panel.sessionService, sessions);
+    assert.equal(panel.sessionList, sessions.list);
+    panel.openSession('test-session');
+    assert.deepEqual(opened, ['test-session']);
+    for (const slot of ['conversation.composer.dock', 'conversation.chat.turnTail']) {
+      const chat = entries.get(slot).inject();
+      assert.equal(chat.sessionList, sessions.list);
+      assert.equal(chat.accountingClient, panel.accountingClient);
+    }
+    if (!connection.rpc) {
+      assert.equal(panel.accountingClient, undefined);
+      continue;
+    }
+    const { signal } = new AbortController();
+    const value = await panel.accountingClient.rpc('usage.accountingRevision.v1', {}, signal);
+    assert.deepEqual(value, revision());
+    assert.deepEqual(calls, [['/buddy-switch', 'usage.accountingRevision.v1', {}, signal]]);
+    panel.accountingClient.dispose();
+  }
+});
+
 test('chat fallback keeps native usage and follows the elected independent bridge with visible native tokens', () => {
   const entries = new Map();
   let elected = [];

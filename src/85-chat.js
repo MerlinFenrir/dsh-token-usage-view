@@ -197,7 +197,7 @@ function installBillingPlacement(ctx, bridgeName, bridgeComponent, stockEntry, s
 }
 
 function installChatBilling(ctx, accountingClient) {
-  const shared = { accountingClient, sessionList: ctx.sessions.list, compactForm: ctx.get?.('configForms')?.get('ui-chat') };
+  const shared = { accountingClient, sessionList: ctx.sessions.list, compactForm: ctx.get?.('configForms')?.get?.('ui-chat') };
   installBillingPlacement(ctx, COMPOSER_BILLING_SLOT, ChatSessionBilling,
     { name: 'conversation.composer.dock', id: CHAT_BILLING_ID, order: 2 }, StockComposerBilling, shared, useComposerBridgeVisible);
   installBillingPlacement(ctx, TURN_BILLING_SLOT, PatchedTurnBilling,

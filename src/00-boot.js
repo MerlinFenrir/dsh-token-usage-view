@@ -1,9 +1,8 @@
 /**
  * 模块引导：本产物允许解析的模块表。
  *
- * 这些请求是 shell 冻结模块表里的平台种子词（React 与静态 UI 库），
- * 因此本包不声明 `dsh.client.external`——声明它需要一条 boot-graph 记录，
- * 而种子模块由基线表本身应答。
+ * 0.2 的 Web 外壳与 0.3 的 ui-react 提供方都通过模块表共享 React。
+ * 客户端仅按模块 id 读取宿主实例，避免引入第二份 React。
  */
 const react = require('react');
 const { createPortal } = require('react-dom');

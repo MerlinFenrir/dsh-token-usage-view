@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setImmediate as yieldTurn, setTimeout as delay } from 'node:timers/promises';
-import { backfillProjections, completeCache } from '../lib/projections/backfill.js';
+import { backfillProjections, completeCache, projectionCache } from '../lib/projections/backfill.js';
 import { KEYS } from '../lib/projections/requests.js';
 
 const keys = Object.values(KEYS);
@@ -24,6 +24,52 @@ function row(id, createdAt, options = {}) {
 }
 
 const log = length => Array.from({ length }, (_, seq) => ({ seq, time: seq, type: 'step/end', data: {} }));
+
+test('RC1 整条写回保留其他已注册统计，拒绝残缺日志、失败状态和超前检查点', async () => {
+  const { header } = row('branch', 1);
+  const events = log(3);
+  const states = { ...snapshot(2, 2, 1).values, other: { count: 3 } };
+  const meta = Object.fromEntries(Object.keys(states).map(key => [key, { stateVersion: 2, seq: 2 }]));
+  const existing = { other: { seq: 1, ver: 2, val: { count: 2 } } };
+  const writes = [];
+  const ctx = {
+    sessionProjectionCache: {
+      checkpointRowsForHeader: () => existing,
+      async write(session) { writes.push(session); },
+    },
+    sessionProjections: { getProjectionsFromCache: () => snapshot(1) },
+  };
+  assert.equal(projectionCache(ctx), undefined);
+  ctx.get = name => name === 'sessionData' && {
+    getStates(view) {
+      assert.equal(view.header, header);
+      assert.equal(view.inheritedEventCount, 1);
+      assert.equal(view.seq, 3);
+      assert.deepEqual(view.snapshotEvents(1, 3), events.slice(1));
+      assert.equal(view.eventAt(2), events[2]);
+      return { states, meta };
+    },
+  };
+  const cache = projectionCache(ctx);
+  assert.deepEqual(cache.cachedSnapshot(header, keys), snapshot(1));
+  const fold = () => cache.coldSnapshot(header, 1, events);
+  await fold();
+  assert.equal(writes[0].inheritedEventCount, 1);
+  assert.deepEqual(writes[0].readonlyView().getStates(), { states, meta });
+  assert.throws(() => cache.coldSnapshot(header, 1, [events[0], events[2]]), /non-contiguous/);
+  existing.other.seq = 3;
+  assert.throws(fold, /incomplete/);
+  existing.other.seq = 1;
+  meta.other.error = true;
+  assert.throws(fold, /incomplete/);
+  delete meta.other.error;
+  delete meta[KEYS.turns].stateVersion;
+  assert.throws(fold, /incomplete/);
+  meta[KEYS.turns].stateVersion = 2;
+  delete meta.other;
+  assert.throws(fold, /incomplete/);
+  assert.equal(writes.length, 1);
+});
 
 /** 只实现回填使用的公开接口，记录读取、切点与提交可见性。 */
 function fixture(rows, options = {}) {
