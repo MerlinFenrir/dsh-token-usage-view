@@ -2,7 +2,7 @@
 
 本项目源自 [JAYTDD/dsh-token-usage-panel](https://github.com/JAYTDD/dsh-token-usage-panel)，由 **MerlinFenrir** 在原有 Token 用量统计的基础上继续开发并独立维护。
 
-DeepSeek Harness 插件，当前版本 `0.2.5`。从侧边栏「Token 统计」入口查看物理请求的 Token、费用、活动日期与所属会话。聊天页和面板共用会话详情。
+DeepSeek Harness 插件，当前版本 `0.2.6`。从侧边栏「Token 统计」入口查看物理请求的 Token、费用、活动日期与所属会话。聊天页和面板共用会话详情。
 
 - **概览**列出筛选后的 Token、会话、模型和来源数量，提供活动月历、每日趋势、模型排名及分单位费用。
 - **会话**支持筛选、排序及展开详情。宽屏可增显占比和四个 Token 桶，手机摘要保留精确总量、更新时间和费用。
@@ -46,13 +46,15 @@ DeepSeek Harness 插件，当前版本 `0.2.5`。从侧边栏「Token 统计」�
 
 ## 安装与升级
 
-本插件是标准 DSH bundle。将校验通过的本地发布包 `dsh-token-usage-view-0.2.5.tgz`添加到插件管理器，或使用 CLI（替换为实际发布包绝对路径和 profile 名）。
+已在 DSH `0.3.0-rc.1`（JSONL、SQLite）和 `0.2.2-rc.5`（JSONL）验证历史统计回填。新版 DSH 要求 Node.js `^24.22.3 || >=26.13.1`。使用默认 Web 组合即可。自定义组合请保留共享 React 的 `ui-react` 提供方。
+
+本插件是标准 DSH bundle。将校验通过的本地发布包 `dsh-token-usage-view-0.2.6.tgz` 添加到插件管理器，或使用 CLI（替换为实际发布包绝对路径和 profile 名）。
 
 ```sh
-dsh plugin --profile web add /绝对路径/dsh-token-usage-view-0.2.5.tgz
+dsh plugin --profile web add /绝对路径/dsh-token-usage-view-0.2.6.tgz
 ```
 
-从 0.2.3 升级沿用原有筛选偏好和统计缓存，不更改统计键、计价规则或记账接口。
+从 0.2.3 至 0.2.5 的任一版本升级，沿用原有筛选偏好和统计缓存，不更改统计键、计价规则或记账接口。
 
 从 0.1.0 升级时保留同名插件条目、配置和浏览器偏好。本版使用新的六个独立统计键，按新版口径从已有事件重新折叠。从旧 `dsh-token-usage-panel` 切换时停用旧插件，保留 `1.0.4-local.4` 发布包用于回滚。两套包与偏好独立，同时启用会带来重复用量入口和费用区域。
 
