@@ -51,8 +51,27 @@ function assertPrefix(values, cut, fullSeq, aggregateSeq) {
   }
 }
 
+// 0.3 把恢复交给 SessionData 提供方。测试只在内存中保存检查点，使用宿主的状态表和视图。
+async function mountData(ctx) {
+  if (typeof SessionProjectionRegistry.prototype.restore === 'function') return;
+  const { SessionDataService, ReadonlyArraySessionData } = await load('@deepseek-ai/dsh-session-data');
+  const fiber = ctx.plugin(class extends SessionDataService {
+    replay(log, inheritedEventCount, rows) {
+      const data = new ReadonlyArraySessionData({ header, events: log, inheritedEventCount }, this);
+      this.states.restoreFromCheckpoint(data, rows);
+      return data;
+    }
+    getStatesFromCache(_header, keys) {
+      return this.states.decodeCheckpoint(this.rows, keys);
+    }
+  });
+  await fiber.await();
+  return fiber;
+}
+
 test('真实 Host 注册、精确分支继承及检查点回放，独立键与全切点', { timeout: 5000 }, async () => {
   const ctx = new Context();
+  const dataFiber = await mountData(ctx);
   const registry = ctx.plugin(SessionProjectionRegistry);
   const active = ctx.plugin(plugin, { utcOffsetMinutes: 0 });
   try {
@@ -60,7 +79,25 @@ test('真实 Host 注册、精确分支继承及检查点回放，独立键与�
     await active.await();
     assert.equal(active.state, ACTIVE);
     const service = ctx.sessionProjections;
-    const full = service.restore({}, events, 0, header, 0);
+    function replay(cut, log = events, rows = {}) {
+      if (!dataFiber) {
+        const floor = service.restoreFloor(rows) ?? 0;
+        return service.restore(rows, log.slice(floor), floor, header, cut);
+      }
+      const data = ctx.sessionData.replay(log, cut, rows);
+      const snapshot = service.getProjections(data);
+      assert.equal(snapshot.error, undefined);
+      const { states, meta } = data.getStates();
+      const checkpoint = Object.fromEntries(Object.entries(meta).map(([key, row]) =>
+        [key, { ver: row.stateVersion, seq: row.seq, val: states[key] }]));
+      return { snapshot, checkpoint };
+    }
+    function viewCheckpoint(rows, keys) {
+      if (!dataFiber) return service.viewCheckpoint(rows, keys);
+      ctx.sessionData.rows = rows;
+      return service.getProjectionsFromCache(header, keys)?.values ?? {};
+    }
+    const full = replay(0);
     const { asOfSeq, values } = full.snapshot;
     assert.equal(asOfSeq, 7);
     assert.deepEqual(Object.keys(values).sort(), projectionKeys);
@@ -73,14 +110,15 @@ test('真实 Host 注册、精确分支继承及检查点回放，独立键与�
     assertEstimate(values[KEYS.billing].total, .0015, 1);
 
     // 相同轮次和步骤横跨 inheritedEventCount，只能在自身归属内替换。
-    const inherited = service.restore({}, events.slice(0, 4), 0, header, 4);
+    const inherited = replay(4, events.slice(0, 4));
     assert.deepEqual(inherited.snapshot.values[KEYS.billing].total, []);
     assertPrefix(inherited.snapshot.values, 4, 3, 2);
     const stored = JSON.parse(JSON.stringify(inherited.checkpoint));
-    assert.equal(service.restoreFloor(stored), 3);
-    const branch = service.restore(stored, events.slice(3), 3, header, 4);
+    if (!dataFiber) assert.equal(service.restoreFloor(stored), 3);
+    else assert.equal(stored[KEYS.cut].seq, 3);
+    const branch = replay(4, events, stored);
     assert.equal(branch.snapshot.asOfSeq, 7);
-    assert.deepEqual(branch, service.restore({}, events, 0, header, 4));
+    assert.deepEqual(branch, replay(4));
     const branchValues = branch.snapshot.values;
     assertPrefix(branchValues, 4, 7, 6);
     assert.deepEqual(branchValues[KEYS.route].routes, [routeRow(ownTokens, 1)]);
@@ -100,8 +138,19 @@ test('真实 Host 注册、精确分支继承及检查点回放，独立键与�
     assert.deepEqual(detail.turns[1].billing, branchBill.turns[1]);
     assert.deepEqual(detail.requests.map(item => item.owned), [false, true]);
     assert.deepEqual(detail.total.billing, branchBill.total);
+    // RC1 新增的两类事件只推进日志切点，不能重算恢复前的请求与费用。
+    if (dataFiber) {
+      const extra = ['action-cards/decision', 'workspace-root/change'].map((type, index) => ({
+        type, data: {}, seq: events.length + index, time: stamp + events.length + index,
+      }));
+      const resumed = replay(4, [...events, ...extra], branch.checkpoint);
+      assertPrefix(resumed.snapshot.values, 4, 9, 6);
+      for (const key of projectionKeys) {
+        if (key !== KEYS.cut) assert.deepEqual(resumed.snapshot.values[key], branchValues[key]);
+      }
+    }
     // 同一检查点的列表读取仅包含摘要键和小型切点。
-    const compact = service.viewCheckpoint(branch.checkpoint, service.summaryKeys());
+    const compact = viewCheckpoint(branch.checkpoint, service.summaryKeys());
     assert.deepEqual(Object.keys(compact).sort(), summaryKeys);
     assert.equal(compact[KEYS.cut].asOfSeq, 7);
     for (const key of summaryKeys) assert.deepEqual(compact[key], branchValues[key]);
@@ -109,16 +158,17 @@ test('真实 Host 注册、精确分支继承及检查点回放，独立键与�
     const stale = Object.fromEntries(projectionKeys.map(key => [key, { ver: 1, val: { old: true }, seq: 7 }]));
     stale.tokenUsageByRoute = { ver: 1, val: { old: true }, seq: 7 };
     stale.tokenUsage = { ver: 2, val: { old: true }, seq: 7 };
-    assert.deepEqual(service.viewCheckpoint(stale), {});
-    assert.equal(service.restoreFloor(stale), 0);
-    assert.deepEqual(service.restore(stale, events, 0, header, 4), branch);
+    assert.deepEqual(viewCheckpoint(stale), {});
+    if (!dataFiber) assert.equal(service.restoreFloor(stale), 0);
+    assert.deepEqual(replay(4, events, stale), branch);
     await active.dispose();
-    assert.deepEqual(service.restore(full.checkpoint, events, 0, header, 0), {
-      snapshot: { asOfSeq: 7, values: {} }, checkpoint: {},
+    assert.deepEqual(replay(0, events, full.checkpoint), {
+      snapshot: { asOfSeq: 7, values: {}, ...(dataFiber ? { meta: {} } : {}) }, checkpoint: {},
     });
   } finally {
     await active.dispose();
     await registry.dispose();
+    await dataFiber?.dispose();
   }
 });
 

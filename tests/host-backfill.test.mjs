@@ -1,4 +1,4 @@
-// 在临时目录挂载真实 RC5 JSONL、存储域、统计注册表与缓存。
+// 在临时目录挂载真实 JSONL / SQLite、存储域、统计注册表与缓存。
 // 所有数据均为合成数据，不读取已安装 profile 的任何会话或缓存。
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -9,14 +9,14 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import * as plugin from '../lib/index.js';
-import { backfillProjections, completeCache } from '../lib/projections/backfill.js';
+import { backfillProjections, completeCache, projectionCache } from '../lib/projections/backfill.js';
 import { KEYS } from '../lib/projections/requests.js';
 
 const dshRoot = process.env.DSH_BILLING_TEST_ROOT || resolve(dirname(process.execPath), '../lib/node_modules/@deepseek-ai/dsh');
 const requireFromDsh = createRequire(resolve(dshRoot, 'package.json'));
 const load = name => import(pathToFileURL(requireFromDsh.resolve(name)).href);
 const [
-  { Context }, { default: SessionStore, SESSION_FORMAT_VERSION }, { SessionProjectionRegistry },
+  { Context }, { default: LegacyStore, SESSION_FORMAT_VERSION }, { SessionProjectionRegistry },
   { default: Storage }, storageJson, storageDomain, persistenceJsonl, { SessionProjectionCache },
 ] = await Promise.all([
   '@deepseek-ai/cordis', '@deepseek-ai/dsh-session', '@deepseek-ai/dsh-session-projection',
@@ -24,6 +24,8 @@ const [
   '@deepseek-ai/dsh-session-persistence-jsonl', '@deepseek-ai/dsh-session-projection-cache',
 ].map(load));
 
+const SessionStore = LegacyStore ?? (await load('@deepseek-ai/dsh-session-store')).SessionStore;
+const SessionData = LegacyStore ? null : (await load('@deepseek-ai/dsh-session-data-persisted')).PersistedSessionDataService;
 const keys = Object.values(KEYS);
 const cacheOptions = { writeEveryEvents: 200, writeIntervalMs: 5000 };
 const stamp = Date.parse('2026-12-01T13:00:00Z');
@@ -59,7 +61,14 @@ async function waitForCache(cache, headers) {
   }))}`);
 }
 
-test('真实 Host 在后台补齐空日志、精确分支与未闭合日志，缓存跨服务重载保留', { timeout: 12_000 }, async () => {
+const providers = [['JSONL', persistenceJsonl]];
+if (SessionData) providers.push(['SQLite', await load('@deepseek-ai/dsh-session-persistence-sqlite')]);
+for (const [name, provider] of providers) {
+  test(`真实 Host ${name} 后台补齐空日志、精确分支与未闭合日志，缓存跨服务重载保留`,
+    { timeout: 12_000 }, () => verifyBackfill(provider));
+}
+
+async function verifyBackfill(provider) {
   const parent = resolve(tmpdir());
   const prefix = join(parent, 'dsh-token-view-backfill-');
   const directory = await mkdtemp(prefix);
@@ -74,12 +83,13 @@ test('真实 Host 在后台补齐空日志、精确分支与未闭合日志，�
     return fiber;
   }
   try {
+    if (SessionData) await mount(SessionData);
     await mount(SessionStore);
     await mount(SessionProjectionRegistry);
     await mount(Storage);
     await mount(storageJson, { root: join(directory, 'storage') });
     await mount(storageDomain, { backend: 'json' });
-    await mount(persistenceJsonl, { root: join(directory, 'sessions'), compression: 'none' });
+    await mount(provider, { root: join(directory, 'sessions'), compression: 'none' });
     const cache = await mount(SessionProjectionCache, cacheOptions);
     const persistence = ctx.sessionPersistence;
     const inherited = settlement(inheritedUsage, 1, true);
@@ -112,12 +122,12 @@ test('真实 Host 在后台补齐空日志、精确分支与未闭合日志，�
     const revisions = (await persistence.list()).map(row => [row.header.id, row.revision]).sort();
     assert.equal(revisions.length, 3);
     assert.equal(ctx.sessions.list().length, 0);
-    for (const header of headers) assert.equal(ctx.sessionProjectionCache.cachedSnapshot(header, keys), undefined);
+    for (const header of headers) assert.equal(projectionCache(ctx).cachedSnapshot(header, keys), undefined);
 
     let liveAttached = 0;
     const offCreated = ctx.on('session/created', () => { liveAttached++; });
     const active = await mount(plugin, { utcOffsetMinutes: 0 });
-    const snapshots = await waitForCache(ctx.sessionProjectionCache, headers);
+    const snapshots = await waitForCache(projectionCache(ctx), headers);
     assert.equal(active.state, 2);
     assert.equal(liveAttached, 0);
     assert.equal(ctx.sessions.list().length, 0);
@@ -132,7 +142,7 @@ test('真实 Host 在后台补齐空日志、精确分支与未闭合日志，�
       assert.equal(values[KEYS.turns].total.requestCount, events.length ? 1 : 0);
       if (events.length) assert.deepEqual(values[KEYS.turns].total.tokens, expectedTokens);
       assert.deepEqual(values[KEYS.turns].requests.map(request => request.owned), i === 1 ? [false, true] : i === 0 ? [true] : []);
-      const summary = ctx.sessionProjectionCache.cachedSnapshot(headers[i], ctx.sessionProjections.summaryKeys());
+      const summary = projectionCache(ctx).cachedSnapshot(headers[i], ctx.sessionProjections.summaryKeys());
       assert.deepEqual(Object.keys(summary.values).sort(), keys.filter(key => key !== KEYS.turns).sort());
     }
     // 回填只刷新派生数据，物理日志未增加任何生命周期或恢复事件。
@@ -141,12 +151,12 @@ test('真实 Host 在后台补齐空日志、精确分支与未闭合日志，�
     await cache.dispose();
     await mount(SessionProjectionCache, cacheOptions);
     const activeAgain = await mount(plugin, { utcOffsetMinutes: 0 });
-    const restored = headers.map(header => ctx.sessionProjectionCache.cachedSnapshot(header, keys));
+    const restored = headers.map(header => projectionCache(ctx).cachedSnapshot(header, keys));
     assert.deepEqual(restored, snapshots);
     // 重启后的有效缓存全部命中；即便是空日志也无需打开任何 read handle。
     const counts = await backfillProjections({
       persistence: { list: (...args) => persistence.list(...args), stat: () => assert.fail('unexpected stat'), open: () => assert.fail('unexpected open') },
-      cache: ctx.sessionProjectionCache, isLive: id => ctx.sessions.get(id) !== undefined,
+      cache: projectionCache(ctx), isLive: id => ctx.sessions.get(id) !== undefined,
     }, new AbortController().signal, { startupDelayMs: 0 });
     assert.equal(counts.cached, 3);
     assert.equal(counts.warmed, 0);
@@ -159,4 +169,4 @@ test('真实 Host 在后台补齐空日志、精确分支与未闭合日志，�
       await rm(directory, { recursive: true, force: true });
     }
   }
-});
+}

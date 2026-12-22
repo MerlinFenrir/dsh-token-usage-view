@@ -1,6 +1,6 @@
 {
   "name": "dsh-token-usage-view",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "type": "module",
   "description": "Token 用量与计费视图：按时间、模型、来源查询用量，日历展示，并在会话中显示逐轮与整会话的金额或积分。",

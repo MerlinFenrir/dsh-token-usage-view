@@ -5,7 +5,7 @@
  */
 
 /** 本客户端半需要的服务；缺任一项则整个条目不会被激活。 */
-const inject = ['slots', 'locale', 'sessions', 'uiWorkspace', 'workspaces', 'connection'];
+const inject = ['slots', 'locale', 'sessions', 'uiWorkspace', 'connection'];
 
 /**
  * 注册样式、词典、聊天页计费与侧栏面板。
