@@ -5,6 +5,7 @@
 !/.editorconfig
 !/.gitattributes
 !/CONTRIBUTING.md
+!/SECURITY.md
 !/.github/
 !/.github/pull_request_template.md
 !/.github/ISSUE_TEMPLATE/
@@ -25,6 +26,7 @@
 !/docs/CONFIG.md
 !/docs/DETAIL.md
 !/docs/MIGRATION.md
+!/docs/PUBLICATION_CHECKLIST.md
 !/locale/
 !/locale/en.json
 !/locale/zh.json

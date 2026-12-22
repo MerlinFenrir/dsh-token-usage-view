@@ -58,7 +58,7 @@ git diff --cached
 npm run check
 ```
 
-测试使用合成数据。提交前检查差异、日志、截图和样例，移除凭据、真实会话、绝对部署路径和账单。`backups/`、`verification/`、`releases/` 仅留在本地。发现疑似泄露时先私下通知维护者，撤销受影响的凭据，避免在公开 Issue 里粘贴原值。
+测试使用合成数据。提交前移除凭据、真实会话和绝对路径。`backups/`、`verification/`、旧 `releases/`、`node_modules/` 和缓存仅留本地。禁止 `git add -f .` 或整体上传；不确定时停止并请求复核。详见 [公开发布安全清单](docs/PUBLICATION_CHECKLIST.md) 和 [安全政策](SECURITY.md)。
 
 ## 发布与许可
 

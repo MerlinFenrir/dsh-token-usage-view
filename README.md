@@ -114,6 +114,14 @@ Buddy 后台历史扫描与官方采集可能处于未扫描、部分完成、�
 
 相关说明见[会话详情](docs/DETAIL.md)和[架构](docs/ARCHITECTURE.md)。
 
+## 公开发布与安全
+
+只支持审计后的 GitHub Release/tgz 或源码分发，保持 `private: true`，不发布 npm。必须从干净 checkout 发布；禁止上传整个工作区、verification、backups、node_modules、旧包、真实日志/截图、会话数据、绝对路径、生产地址或凭据。疑似泄露时停止并人工复核，详见 [公开发布安全清单](docs/PUBLICATION_CHECKLIST.md) 和 [安全政策](SECURITY.md)。
+
+## 公开发布与安全
+
+只支持审计后的 GitHub Release/tgz 或源码分发，保持 `private: true`，不发布 npm。必须从干净 checkout 发布；禁止上传整个工作区、verification、backups、node_modules、旧包、真实日志/截图、会话数据、绝对路径、生产地址或凭据。疑似泄露时停止并人工复核，详见 [公开发布安全清单](docs/PUBLICATION_CHECKLIST.md) 和 [安全政策](SECURITY.md)。
+
 ## 数据与隐私
 
 - 宿主读取会话历史，在 DSH 统计缓存中保存会话标识、模型、时间、用量和费用等信息。统计不复制对话正文或请求头。按日保留窗口不负责清理原始会话日志。
